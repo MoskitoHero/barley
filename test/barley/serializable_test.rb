@@ -163,6 +163,15 @@ module Barley
       assert_mock mock
       assert_mock serializer_mock
     end
+
+    test "as_json does not hide a NameError raised while serializing" do
+      serializer = Class.new(Barley::Serializer) do
+        attribute(:name) { undefined_name }
+      end
+
+      error = assert_raises(NameError) { DummyModel.new.as_json(serializer: serializer) }
+      refute_kind_of Barley::Error, error
+    end
   end
 end
 
@@ -171,6 +180,8 @@ end
 
 class DummyModel
   include Barley::Serializable
+
+  def name = "dummy"
 end
 
 class OtherDummyModel

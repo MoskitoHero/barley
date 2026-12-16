@@ -64,17 +64,13 @@ module Barley
         serializer = options[:serializer] || self.serializer.class
         cache = options[:cache] || false
         root = options[:root] || false
-        begin
-          filters = {only: options[:only], except: options[:except]}
-          hash = serializer.new(self, cache: cache, root: root).serializable_hash
-          if root
-            # only and except apply to the attributes inside the root key
-            hash.transform_values { |attributes| attributes.as_json(filters) }.as_json
-          else
-            hash.as_json(filters)
-          end
-        rescue NameError
-          raise Barley::Error, "Could not find serializer for #{self}. Please define a #{serializer} class."
+        filters = {only: options[:only], except: options[:except]}
+        hash = serializer.new(self, cache: cache, root: root).serializable_hash
+        if root
+          # only and except apply to the attributes inside the root key
+          hash.transform_values { |attributes| attributes.as_json(filters) }.as_json
+        else
+          hash.as_json(filters)
         end
       end
     end
