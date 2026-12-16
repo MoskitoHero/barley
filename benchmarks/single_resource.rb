@@ -9,11 +9,13 @@ require "alba"
 
 class AlbaCommentResource
   include ::Alba::Resource
+
   attributes :id, :body
 end
 
 class AlbaPostResource
   include ::Alba::Resource
+
   attributes :id, :body
   attribute :commenter_names do |post|
     post.commenters.pluck(:name)

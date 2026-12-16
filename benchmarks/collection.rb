@@ -11,11 +11,13 @@ Alba.inflector = :active_support
 
 class AlbaCommentResource
   include ::Alba::Resource
+
   attributes :id, :body
 end
 
 class AlbaPostResource
   include ::Alba::Resource
+
   attributes :id, :body
   attribute :commenter_names do |post|
     post.commenters.pluck(:name)
@@ -94,6 +96,7 @@ require "fast_serializer"
 
 class FastSerializerCommentResource
   include ::FastSerializer::Schema::Mixin
+
   attributes :id, :body
 end
 

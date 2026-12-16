@@ -85,7 +85,7 @@ module Barley
           else
             unless type.valid?(value)
               raise Barley::InvalidAttributeError,
-                    "Invalid value type found for attribute #{key_name}::#{type.name}: #{value}::#{value.class}"
+                "Invalid value type found for attribute #{key_name}::#{type.name}: #{value}::#{value.class}"
             end
 
             type[value]
@@ -206,14 +206,14 @@ module Barley
 
           if scope
             elements = if scope.is_a?(Symbol)
-                         elements.send(scope)
-                       else
-                         (if scope.arity == 1
-                            elements.instance_exec(@context, &scope)
-                          else
-                            elements.instance_exec(&scope)
-                          end)
-                       end
+              elements.send(scope)
+            else
+              (if scope.arity == 1
+                 elements.instance_exec(@context, &scope)
+               else
+                 elements.instance_exec(&scope)
+               end)
+            end
           end
           return EMPTY_ARRAY if elements.empty?
 
@@ -253,10 +253,10 @@ module Barley
       @context = context
       @root = root
       @cache, @expires_in = if cache.is_a?(Hash)
-                              [true, cache[:expires_in]]
-                            else
-                              [cache, nil]
-                            end
+        [true, cache[:expires_in]]
+      else
+        [cache, nil]
+      end
     end
 
     # Serializes the object
@@ -329,9 +329,9 @@ module Barley
     # @return [Hash] the serializable hash
     def _serializable_hash
       attrs = defined_attributes
-      raise Barley::Error, 'No attribute or relation defined in the serializer' if attrs.nil?
+      raise Barley::Error, "No attribute or relation defined in the serializer" if attrs.nil?
 
-      return @root ? { root_key => EMPTY_HASH } : EMPTY_HASH if attrs.nil? || attrs.empty?
+      return @root ? {root_key => EMPTY_HASH} : EMPTY_HASH if attrs.nil? || attrs.empty?
 
       hash = {}
       attrs.each do |key|
@@ -339,7 +339,7 @@ module Barley
         hash[key] = value unless value.nil?
       end
 
-      @root ? { root_key => hash } : hash
+      @root ? {root_key => hash} : hash
     end
 
     # @api private
