@@ -7,6 +7,9 @@ module Barley
     # The templates are shared with SerializerGenerator, but the USAGE is not
     source_root File.expand_path("../serializer/templates", __dir__)
 
+    # A custom serializer name would not be found by `include Barley::Serializable`, which looks for "#{Model}Serializer"
+    remove_class_option :name
+
     def self.usage_path
       File.expand_path("USAGE", __dir__)
     end

@@ -289,9 +289,9 @@ And one to generate both the serializer class and add the module to the model:
 
 ```shell
 rails generate barley:serializable User
-# or
-rails generate barley:serializable User --name=CustomUserSerializer
 ```
+
+This generator has no `--name` option: the model looks for a serializer named after it, here `UserSerializer`.
 
 ## Serialization options
 You can pass a hash of options to the `as_json` method.

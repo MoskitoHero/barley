@@ -4,6 +4,7 @@
 
 ### 💥 BREAKING CHANGES
 - The generators are now namespaced as documented in the README: use `rails generate barley:serializer` and `rails generate barley:serializable`. The `serializer` and `serializable` commands no longer exist.
+- Removed the `--name` option from `rails generate barley:serializable`. The model failed to load with a custom serializer name, because `include Barley::Serializable` looks for `<Model>Serializer`. The `barley:serializer` generator keeps its `--name` option.
 
 ### 🐛 Bug fixes
 - Fixed `many` raising a `NameError` when no serializer is given (seen as a "Could not find serializer" `Barley::Error` through `as_json`). It now uses the default serializer of each element, like `one` does, and no longer runs an extra query to find the first element
