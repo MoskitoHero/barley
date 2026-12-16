@@ -73,6 +73,12 @@ class BarleyPostSerializer < Barley::Serializer
   end
 end
 
+class BarleyCachedCommentsPostSerializer < BarleyPostSerializer
+  attributes :id, :body
+  attribute :commenter_names
+  many :comments, serializer: BarleyCommentSerializer, cache: true
+end
+
 # --- Blueprint serializers ---
 
 require "blueprinter"
@@ -222,6 +228,7 @@ end
 ams = proc { ActiveModelSerializers::SerializableResource.new(posts, {each_serializer: AMSPostSerializer}).to_json }
 barley = proc { posts.map { |post| BarleyPostSerializer.new(post).serializable_hash }.to_json }
 barley_cache = proc { posts.map { |post| BarleyPostSerializer.new(post, cache: true).serializable_hash }.to_json }
+barley_cache_many = proc { posts.map { |post| BarleyCachedCommentsPostSerializer.new(post).serializable_hash }.to_json }
 blueprinter = proc { PostBlueprint.render(posts) }
 grape_entity = proc { GrapePostEntity.represent(posts).to_json }
 oj_serializers = proc { OjPostSerializer.many(posts).to_json }
@@ -241,6 +248,7 @@ parsed_correct = JSON.parse(correct)
   ams: ams,
   barley: barley,
   barley_cache: barley_cache,
+  barley_cache_many: barley_cache_many,
   blueprinter: blueprinter,
   grape_entity: grape_entity,
   oj_serializers: oj_serializers,
@@ -263,6 +271,7 @@ benchmark_body = lambda do |x|
   x.report(:ams, &ams)
   x.report(:barley, &barley)
   x.report(:barley_cache, &barley_cache)
+  x.report(:barley_cache_many, &barley_cache_many)
   x.report(:blueprinter, &blueprinter)
   x.report(:grape_entity, &grape_entity)
   x.report(:oj_serializers, &oj_serializers)
