@@ -90,42 +90,34 @@ class PostBlueprint < Blueprinter::Base
   end
 end
 
-# --- Fast Serializer Ruby
+# --- Grape::Entity serializers ---
 
-require "fast_serializer"
+require "grape_entity"
 
-class FastSerializerCommentResource
-  include ::FastSerializer::Schema::Mixin
+class GrapeCommentEntity < Grape::Entity
+  expose :id, :body
+end
+
+class GrapePostEntity < Grape::Entity
+  expose :id, :body, :commenter_names
+  expose :comments, using: GrapeCommentEntity
+end
+
+# --- Oj::Serializer serializers ---
+
+require "oj_serializers"
+
+class OjCommentSerializer < Oj::Serializer
+  object_as :comment
 
   attributes :id, :body
 end
 
-class FastSerializerPostResource
-  include ::FastSerializer::Schema::Mixin
+class OjPostSerializer < Oj::Serializer
+  object_as :post
 
-  attributes :id, :body
-
-  attribute :commenter_names do
-    object.commenters.pluck(:name)
-  end
-
-  has_many :comments, serializer: FastSerializerCommentResource
-end
-
-# --- Jserializer serializers ---
-
-require "jserializer"
-
-class JserializerCommentSerializer < Jserializer::Base
-  attributes :id, :body
-end
-
-class JserializerPostSerializer < Jserializer::Base
   attributes :id, :body, :commenter_names
-  has_many :comments, serializer: JserializerCommentSerializer
-  def commenter_names
-    object.commenters.pluck(:name)
-  end
+  has_many :comments, serializer: OjCommentSerializer
 end
 
 # --- Panko serializers ---
@@ -170,28 +162,6 @@ class PostsRepresenter < Representable::Decorator
 
   def commenter_names
     commenters.pluck(:name)
-  end
-end
-
-# --- SimpleAMS serializers ---
-
-require "simple_ams"
-
-class SimpleAMSCommentSerializer
-  include SimpleAMS::DSL
-
-  attributes :id, :body
-end
-
-class SimpleAMSPostSerializer
-  include SimpleAMS::DSL
-
-  attributes :id, :body
-  attribute :commenter_names
-  has_many :comments, serializer: SimpleAMSCommentSerializer
-
-  def commenter_names
-    object.commenters.pluck(:name)
   end
 end
 
@@ -253,14 +223,13 @@ ams = proc { ActiveModelSerializers::SerializableResource.new(posts, {each_seria
 barley = proc { posts.map { |post| BarleyPostSerializer.new(post).serializable_hash }.to_json }
 barley_cache = proc { posts.map { |post| BarleyPostSerializer.new(post, cache: true).serializable_hash }.to_json }
 blueprinter = proc { PostBlueprint.render(posts) }
-fast_serializer = proc { FastSerializerPostResource.new(posts).to_json }
-jserializer = proc { JserializerPostSerializer.new(posts, is_collection: true).to_json }
+grape_entity = proc { GrapePostEntity.represent(posts).to_json }
+oj_serializers = proc { OjPostSerializer.many(posts).to_json }
 panko = proc { Panko::ArraySerializer.new(posts, each_serializer: PankoPostSerializer).to_json }
 rails = proc do
   posts.to_json(include: {comments: {only: %i[id body]}}, methods: [:commenter_names])
 end
 representable = proc { PostsRepresenter.new(posts).to_json }
-simple_ams = proc { SimpleAMS::Renderer::Collection.new(posts, serializer: SimpleAMSPostSerializer).to_json }
 turbostreamer = proc { TurbostreamerSerializer.new(posts).to_json }
 
 # --- Execute the serializers to check their output ---
@@ -273,12 +242,11 @@ parsed_correct = JSON.parse(correct)
   barley: barley,
   barley_cache: barley_cache,
   blueprinter: blueprinter,
-  fast_serializer: fast_serializer,
-  jserializer: jserializer,
+  grape_entity: grape_entity,
+  oj_serializers: oj_serializers,
   panko: panko,
   rails: rails,
   representable: representable,
-  simple_ams: simple_ams,
   turbostreamer: turbostreamer
 }.each do |name, serializer|
   result = serializer.call
@@ -296,12 +264,11 @@ benchmark_body = lambda do |x|
   x.report(:barley, &barley)
   x.report(:barley_cache, &barley_cache)
   x.report(:blueprinter, &blueprinter)
-  x.report(:fast_serializer, &fast_serializer)
-  x.report(:jserializer, &jserializer)
+  x.report(:grape_entity, &grape_entity)
+  x.report(:oj_serializers, &oj_serializers)
   x.report(:panko, &panko)
   x.report(:rails, &rails)
   x.report(:representable, &representable)
-  x.report(:simple_ams, &simple_ams)
   x.report(:turbostreamer, &turbostreamer)
 
   x.compare!
@@ -316,8 +283,8 @@ Benchmark.memory(&benchmark_body)
 # --- Show gem versions ---
 
 puts "Gem versions:"
-gems = %w[alba active_model_serializers barley barley_cache blueprinter fast_serializer jserializer panko_serializer
-  representable simple_ams turbostreamer]
+gems = %w[alba active_model_serializers barley blueprinter grape-entity oj_serializers panko_serializer representable
+  turbostreamer]
 Bundler.load.specs.each do |spec|
   puts "#{spec.name}: #{spec.version}" if gems.include?(spec.name)
 end

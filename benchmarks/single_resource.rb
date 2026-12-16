@@ -100,20 +100,34 @@ class Comment
   end
 end
 
-# --- Jserializer serializers ---
+# --- Grape::Entity serializers ---
 
-require "jserializer"
+require "grape_entity"
 
-class JserializerCommentSerializer < Jserializer::Base
+class GrapeCommentEntity < Grape::Entity
+  expose :id, :body
+end
+
+class GrapePostEntity < Grape::Entity
+  expose :id, :body, :commenter_names
+  expose :comments, using: GrapeCommentEntity
+end
+
+# --- Oj::Serializer serializers ---
+
+require "oj_serializers"
+
+class OjCommentSerializer < Oj::Serializer
+  object_as :comment
+
   attributes :id, :body
 end
 
-class JserializerPostSerializer < Jserializer::Base
+class OjPostSerializer < Oj::Serializer
+  object_as :post
+
   attributes :id, :body, :commenter_names
-  has_many :comments, serializer: JserializerCommentSerializer
-  def commenter_names
-    object.commenters.pluck(:name)
-  end
+  has_many :comments, serializer: OjCommentSerializer
 end
 
 # --- Panko serializers ---
@@ -151,32 +165,10 @@ class PostRepresenter < Representable::Decorator
   property :id
   property :body
   property :commenter_names
-  collection :comments
+  collection :comments, decorator: CommentRepresenter
 
   def commenter_names
     commenters.pluck(:name)
-  end
-end
-
-# --- SimpleAMS serializers ---
-
-require "simple_ams"
-
-class SimpleAMSCommentSerializer
-  include SimpleAMS::DSL
-
-  attributes :id, :body
-end
-
-class SimpleAMSPostSerializer
-  include SimpleAMS::DSL
-
-  attributes :id, :body
-  attribute :commenter_names
-  has_many :comments, serializer: SimpleAMSCommentSerializer
-
-  def commenter_names
-    object.commenters.pluck(:name)
   end
 end
 
@@ -232,11 +224,11 @@ barley = proc { BarleyPostSerializer.new(post).serializable_hash.to_json }
 barley_cache = proc { BarleyPostSerializer.new(post, cache: true).serializable_hash.to_json }
 blueprinter = proc { PostBlueprint.render(post) }
 jbuilder = proc { post.to_builder.target! }
-jserializer = proc { JserializerPostSerializer.new(post).to_json }
+grape_entity = proc { GrapePostEntity.represent(post).to_json }
+oj_serializers = proc { OjPostSerializer.one(post).to_json }
 panko = proc { PankoPostSerializer.new.serialize_to_json(post) }
 rails = proc { ActiveSupport::JSON.encode(post.serializable_hash(include: :comments)) }
 representable = proc { PostRepresenter.new(post).to_json }
-simple_ams = proc { SimpleAMS::Renderer.new(post, serializer: SimpleAMSPostSerializer).to_json }
 turbostreamer = proc { TurbostreamerSerializer.new(post).to_json }
 
 # --- Execute the serializers to check their output ---
@@ -249,12 +241,12 @@ puts "Serializer outputs ----------------------------------"
   barley: barley,
   barley_cache: barley_cache,
   blueprinter: blueprinter,
+  grape_entity: grape_entity,
   jbuilder: jbuilder, # different order
-  jserializer: jserializer,
+  oj_serializers: oj_serializers,
   panko: panko,
   rails: rails,
   representable: representable,
-  simple_ams: simple_ams,
   turbostreamer: turbostreamer
 }.each do |name, serializer|
   puts "#{name.to_s.ljust(24, " ")} #{serializer.call}"
@@ -270,12 +262,12 @@ Benchmark.ips do |x|
   x.report(:barley, &barley)
   x.report(:barley_cache, &barley_cache)
   x.report(:blueprinter, &blueprinter)
+  x.report(:grape_entity, &grape_entity)
   x.report(:jbuilder, &jbuilder)
-  x.report(:jserializer, &jserializer)
+  x.report(:oj_serializers, &oj_serializers)
   x.report(:panko, &panko)
   x.report(:rails, &rails)
   x.report(:representable, &representable)
-  x.report(:simple_ams, &simple_ams)
   x.report(:turbostreamer, &turbostreamer)
 
   x.compare!
@@ -289,12 +281,12 @@ Benchmark.memory do |x|
   x.report(:barley, &barley)
   x.report(:barley_cache, &barley_cache)
   x.report(:blueprinter, &blueprinter)
+  x.report(:grape_entity, &grape_entity)
   x.report(:jbuilder, &jbuilder)
-  x.report(:jserializer, &jserializer)
+  x.report(:oj_serializers, &oj_serializers)
   x.report(:panko, &panko)
   x.report(:rails, &rails)
   x.report(:representable, &representable)
-  x.report(:simple_ams, &simple_ams)
   x.report(:turbostreamer, &turbostreamer)
 
   x.compare!

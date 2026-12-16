@@ -26,6 +26,11 @@
 - Added Ruby 4.0 to the CI test matrix
 - Added Rails 7.1, 7.2, 8.0 and 8.1 to the CI test matrix. Use `RAILS_VERSION=7.2 bundle install` to test against a given Rails version locally
 - Removed an empty Rake task stub
+- Added `benchmarks/regression.rb`, which compares the speed and allocations of Barley with a git revision and needs no extra gem
+- Removed the unused `pg` gem from the benchmarks, and the results of the non-default YJIT and OJ configurations from their README
+- Replaced the unmaintained JSerializer, SimpleAMS and FastSerializer with Grape::Entity and Oj::Serializer in the benchmarks, and removed the unused Primalize gem
+- Upgraded the benchmarks to Rails 8 and refreshed their results with the latest version of every gem
+- Fixed the Representable benchmark of a single resource, which output its comments as `#<Comment:0x...>` instead of hashes
 
 ## 0.9.0 (2025-04-29)
 

@@ -28,7 +28,7 @@ Once you've submitted a pull request, it will be reviewed by the maintainers. We
 Barley basically started with one class and one module. We want to keep the Barley code performant and simple. We want to limit memory allocations, so we keep an eye on these as much as speed.
 
 We welcome PRs that
-- provide any form of improvement to the speed and memory usage of Barley. Use benchmarks to prove the benefits of your PRs
+- provide any form of improvement to the speed and memory usage of Barley. Use benchmarks to prove the benefits of your PRs (`bundle exec ruby benchmarks/regression.rb main` compares your branch to `main`)
 - make rails API design more robust - type-checking is a good example
 - improve tooling, like minitest or rspec assertions, generators, etc.
 - help with github actions

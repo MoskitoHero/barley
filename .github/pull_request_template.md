@@ -22,7 +22,7 @@ Please describe the tests that you ran to verify your changes. Provide instructi
 
 # Benchmarks
 
-Barley is fast, and should be kept as fast as possible. Provide benchmarks related to speed and memory footprint.
+Barley is fast, and should be kept as fast as possible. Provide benchmarks related to speed and memory footprint (`bundle exec ruby benchmarks/regression.rb main`).
 
 # Checklist:
 
