@@ -36,8 +36,8 @@ module Barley
         model.as_json
       end
 
-      mock.verify
-      serializer_mock.verify
+      assert_mock mock
+      assert_mock serializer_mock
     end
 
     test "as_json with a custom serializer calls the serializer" do
@@ -47,7 +47,7 @@ module Barley
       OtherDummyModelSerializer.stub(:new, mock) do
         model.as_json(serializer: OtherDummyModelSerializer)
       end
-      mock.verify
+      assert_mock mock
     end
 
     test "as_json with cache calls the serializer with cache" do
@@ -62,8 +62,8 @@ module Barley
         model.as_json(cache: true)
       end
 
-      mock.verify
-      serializer_mock.verify
+      assert_mock mock
+      assert_mock serializer_mock
     end
 
     test "as_json with cache and expires_in calls the serializer with cache and expires_in" do
@@ -78,8 +78,8 @@ module Barley
         model.as_json(cache: {expires_in: 1.hour})
       end
 
-      mock.verify
-      serializer_mock.verify
+      assert_mock mock
+      assert_mock serializer_mock
     end
 
     test "as_json with root calls the serializer with root" do
@@ -94,8 +94,8 @@ module Barley
         model.as_json(root: true)
       end
 
-      mock.verify
-      serializer_mock.verify
+      assert_mock mock
+      assert_mock serializer_mock
     end
 
     test "serializer raises error if default serializer is not defined" do
@@ -125,8 +125,8 @@ module Barley
         model.as_json(only: [:name])
       end
 
-      mock.verify
-      serializer_mock.verify
+      assert_mock mock
+      assert_mock serializer_mock
     end
 
     test "as_json with except option calls the serializer with except option" do
@@ -141,8 +141,8 @@ module Barley
         model.as_json(except: [:name])
       end
 
-      mock.verify
-      serializer_mock.verify
+      assert_mock mock
+      assert_mock serializer_mock
     end
   end
 end
