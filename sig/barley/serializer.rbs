@@ -15,8 +15,11 @@ class Serializer
   def self.one: (Symbol key, ?key_name: Symbol, ?serializer: Serializer, ?cache: bool | Hash[Symbol, ActiveSupport::Duration]) ?{ () -> void } -> (Hash[untyped, untyped] | [untyped])
   def self.many: (Symbol key, ?key_name: Symbol, ?serializer: Serializer, ?cache: bool | Hash[Symbol, ActiveSupport::Duration], ?scope: ^() -> void ) ?{ () -> void } -> Array[untyped]
   def self.set_class_iv: (Symbol iv, Symbol key) -> [untyped]
-  private def self.inline_serializer: (Proc? block) -> singleton(Serializer)?
-  def self.cache_key_for: (untyped object) -> String
+  private def self.inline_serializer: (Proc? block, Symbol key_name) -> singleton(Serializer)?
+  @cache_parent: singleton(Serializer)?
+  @cache_key_name: Symbol?
+  def self.cache_namespace: -> String
+  def self.cache_key_for: (untyped object, ?singleton(Serializer) serializer_class) -> String
   private def self.define_serializable_hash: -> void
   def initialize: (untyped object, ?cache: bool | Hash[Symbol, ActiveSupport::Duration], ?root: bool, ?context: untyped, ?only: Array[Symbol], ?except: Array[Symbol]) -> void
   def serializable_hash: -> Hash[Symbol, untyped]

@@ -113,7 +113,7 @@ class User < ApplicationRecord
 end
 ```
 
-The cache key is built from the class, the id and `updated_at`. The default store is `ActiveSupport::Cache::MemoryStore`. Change it in an initializer:
+The cache key is built from the serializer, the class, the id and `updated_at`, and an entry expires only with `expires_in` or when `updated_at` changes (one second granularity): an association nested in a cached object stays stale until then. Nothing is cached when a `context` is set, since the key ignores it, nor for an object without an `id` (an unsaved record). The default store is `ActiveSupport::Cache::MemoryStore`. Change it in an initializer:
 
 ```ruby
 # config/initializers/barley.rb

@@ -359,12 +359,11 @@ module Barley
     end
 
     test "many caches each element under the key of a serializer built for it" do
+      group_serializer = Class.new(Barley::Serializer) { attributes :id, :name }
       serializer = Class.new(Barley::Serializer) do
         attributes :id
 
-        many :groups, cache: {expires_in: 1.hour} do
-          attributes :id, :name
-        end
+        many :groups, serializer: group_serializer, cache: {expires_in: 1.hour}
       end
       expected = @user.groups.map { |g| {id: g.id, name: g.name} }
       assert_not_empty expected
@@ -372,11 +371,36 @@ module Barley
       assert_equal(expected, serializer.new(@user).serializable_hash[:groups])
 
       group = @user.groups.first
-      key = Barley::Serializer.cache_key_for(group)
+      key = group_serializer.cache_key_for(group)
+      assert_equal key, group_serializer.new(group, cache: true).send(:cache_base_key)
       assert_equal({id: group.id, name: group.name}, Barley.config.cache_store.read(key))
 
       Barley.config.cache_store.write(key, {id: group.id, name: "cached"})
       assert_equal "cached", serializer.new(@user).serializable_hash[:groups].first[:name]
+    end
+
+    test "two serializers never share the cache entry of an object" do
+      group = @user.groups.first
+      wide = Class.new(Barley::Serializer) { attributes :id, :name }
+      narrow = Class.new(Barley::Serializer) { attributes :id }
+      wide_parent = Class.new(Barley::Serializer) { many :groups, serializer: wide, cache: true }
+      narrow_parent = Class.new(Barley::Serializer) { many :groups, serializer: narrow, cache: true }
+
+      assert_equal({id: group.id, name: group.name}, wide.new(group, cache: true).serializable_hash)
+      assert_equal({id: group.id}, narrow.new(group, cache: true).serializable_hash)
+
+      Barley.config.cache_store.clear
+      wide_parent.new(@user).serializable_hash
+      assert(narrow_parent.new(@user).serializable_hash[:groups].all? { |g| g.keys == [:id] })
+    end
+
+    test "two inline serializers of the same association never share the cache entry of an object" do
+      wide = Class.new(Barley::Serializer) { many(:groups, cache: true) { attributes :id, :name } }
+      narrow = Class.new(Barley::Serializer) { many(:groups, cache: true) { attributes :id } }
+
+      wide.new(@user).serializable_hash
+
+      assert(narrow.new(@user).serializable_hash[:groups].all? { |g| g.keys == [:id] })
     end
 
     test "attributes named like local variables or keywords are method calls" do
@@ -486,6 +510,26 @@ module Barley
       result = serializer.new(holder.new([item.new("a")])).with_context(prefix: "ctx").serializable_hash
 
       assert_equal [{label: "ctx:a"}], result[:items]
+    end
+
+    test "nested inline serializers of two named serializers never share a cache entry" do
+      build = lambda do |class_name, &users_block|
+        Class.new(Barley::Serializer) do
+          define_singleton_method(:name) { class_name }
+          many(:groups, cache: true) { many(:users, cache: true, &users_block) }
+        end
+      end
+      private_serializer = build.call("PrivateSerializer") { attributes :id, :email }
+      public_serializer = build.call("PublicSerializer") do
+        attribute(:id) { object.id }
+        attribute(:email) { "hidden" }
+      end
+
+      private_serializer.new(@user).serializable_hash
+      emails = public_serializer.new(@user).serializable_hash[:groups].flat_map { |g| g[:users].map { |u| u[:email] } }
+
+      assert_not_empty emails
+      assert_equal ["hidden"], emails.uniq
     end
 
     test "many uses the serializer of the associated model when none is given" do

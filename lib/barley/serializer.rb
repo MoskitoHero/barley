@@ -133,7 +133,7 @@ module Barley
       # @param block [Proc] a block to use to define the serializer inline
       def one(key, key_name: nil, serializer: nil, cache: false, &block)
         key_name ||= key
-        resolved_serializer = serializer || inline_serializer(block)
+        resolved_serializer = serializer || inline_serializer(block, key_name)
 
         define_method(key_name) do
           element = object.send(key)
@@ -189,7 +189,7 @@ module Barley
       # @param block [Proc] a block to use to define the serializer inline
       def many(key, key_name: nil, serializer: nil, cache: false, scope: nil, &block)
         key_name ||= key
-        resolved_serializer = serializer || inline_serializer(block)
+        resolved_serializer = serializer || inline_serializer(block, key_name)
 
         define_method(key_name) do
           elements = object.send(key)
@@ -213,16 +213,32 @@ module Barley
         add_key(key_name)
       end
 
+      # Tells the cache entries of this serializer from those of another serializer for the same object
+      #
+      # It is the class name. An inline serializer takes the namespace of its parent and its association key,
+      # at any depth. An anonymous serializer is unique to the process, so it never shares an entry.
+      #
+      # @api private
+      # @return [String]
+      def cache_namespace
+        if @cache_parent
+          "#{@cache_parent.cache_namespace}/#{@cache_key_name}"
+        else
+          name || "anonymous#{object_id}"
+        end
+      end
+
       # Builds the cache key of an object
       #
       # @api private
       # @param object [Object] the object to serialize
+      # @param serializer_class [Class] the serializer used for the object
       # @return [String] the cache key
-      def cache_key_for(object)
+      def cache_key_for(object, serializer_class = self)
         if object.respond_to?(:updated_at) && object.updated_at.present?
-          "#{object.class.name&.underscore}/#{object.id}/#{object.updated_at&.to_i}/barley_cache/"
+          "#{serializer_class.cache_namespace}/#{object.class.name&.underscore}/#{object.id}/#{object.updated_at&.to_i}/barley_cache/"
         else
-          "#{object.class.name&.underscore}/#{object.id}/barley_cache/"
+          "#{serializer_class.cache_namespace}/#{object.class.name&.underscore}/#{object.id}/barley_cache/"
         end
       end
 
@@ -260,11 +276,17 @@ module Barley
       #
       # @api private
       # @param block [Proc, nil] the block defining the serializer
+      # @param key_name [Symbol] the key of the association, which names the serializer in the cache
       # @return [Class, nil] the serializer class, or nil when there is no block
-      def inline_serializer(block)
+      def inline_serializer(block, key_name)
         return unless block
 
-        Class.new(Barley::Serializer) { instance_eval(&block) }
+        parent = self
+        Class.new(Barley::Serializer) do
+          @cache_parent = parent
+          @cache_key_name = key_name
+          instance_eval(&block)
+        end
       end
     end
 
@@ -385,21 +407,21 @@ module Barley
       expires_in = cache[:expires_in] if cache.is_a?(Hash)
       by_key = {}
       entries = elements.map do |element|
-        key = self.class.cache_key_for(element) if cacheable?(element)
-        by_key[key] = element if key
-        [element, key]
+        element_serializer_class = resolved_serializer || element.serializer.class
+        key = self.class.cache_key_for(element, element_serializer_class) if cacheable?(element)
+        by_key[key] = [element, element_serializer_class] if key
+        [element, element_serializer_class, key]
       end
 
       fetched = EMPTY_HASH
       unless by_key.empty?
         fetched = Barley.config.cache_store.fetch_multi(*by_key.keys, **(expires_in ? {expires_in: expires_in} : EMPTY_HASH)) do |key|
-          element = by_key[key]
-          serialize_element(element, resolved_serializer || element.serializer.class)
+          serialize_element(*by_key[key])
         end
       end
 
-      entries.filter_map do |element, key|
-        serialized = key ? fetched[key] : serialize_element(element, resolved_serializer || element.serializer.class)
+      entries.filter_map do |element, element_serializer_class, key|
+        serialized = key ? fetched[key] : serialize_element(element, element_serializer_class)
         next if serialized.nil? || (serialized.respond_to?(:empty?) && serialized.empty?)
 
         serialized

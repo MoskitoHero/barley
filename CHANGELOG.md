@@ -17,6 +17,7 @@
 - Nothing is cached anymore when a `context` is set, or for a record without an `id`. Unsaved records used to share a single entry
 - `cache: true` no longer overrides the default expiry of your cache store
 - `many` builds a serializer for each element, so memoizing in an instance variable (`@upper ||= ...`) no longer leaks one record's value into the next
+- Cache entries are now kept apart per serializer, so two serializers for the same record can't return each other's fields
 
 ### 🧹 Refactoring
 - Serializers now generate their hash code once, when they are defined, instead of looping over their keys. A serializer with no attributes of its own now inherits its parent's instead of raising
