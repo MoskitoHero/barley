@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### 🛠️ Chores
+- Updated the gem publishing workflow to Ruby 3.2, the minimum supported version
+- Added the `minitest-mock` development dependency, as Minitest 6 no longer ships `minitest/mock`
+
 ## 0.9.0 (2024-04-29)
 
 ### 💥 BREAKING CHANGES
