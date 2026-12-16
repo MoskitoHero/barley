@@ -70,6 +70,17 @@ class SerializableGeneratorTest < Rails::Generators::TestCase
     end
   end
 
+  test "should update the model file and add the serializer for a namespaced model" do
+    FileUtils.mkdir_p(File.join(destination_root, "app/models/admin"))
+    File.write(File.join(destination_root, "app/models/admin/post.rb"), "class Admin::Post < ApplicationRecord\nend")
+
+    run_generator %w[admin/post]
+
+    assert_file "app/models/admin/post.rb", /include Barley::Serializable/
+    assert_file "app/serializers/admin/post_serializer.rb", /class Admin::PostSerializer < Barley::Serializer/
+    assert_no_file "app/serializers/admin/admin/post_serializer.rb"
+  end
+
   test "should update the model file" do
     run_generator %w[post]
     assert_file "app/models/post.rb", /include Barley::Serializable/

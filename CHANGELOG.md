@@ -11,6 +11,7 @@
 - Fixed the `root: true` option raising a `NameError`
 - Fixed rooted and flat results sharing the same cache entry, and `only` / `except` being applied to the root key instead of the attributes when `root: true`
 - Fixed the Minitest file created by the generators, which was not valid Ruby and required `rails_helper` instead of `test_helper`
+- Fixed the generators repeating the namespace of the model in the paths (`app/serializers/admin/admin/post_serializer.rb` for `admin/post`). A custom `--name` is now relative to `app/serializers`, so give it with its namespace (`--name=Admin::CustomPostSerializer`)
 
 ### 🧹 Refactoring
 - Simplified the configuration code

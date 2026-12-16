@@ -23,7 +23,7 @@ module Barley
     private
 
     def modify_model_file
-      inject_into_class File.join("app/models", class_path, "#{class_name.underscore}.rb"), class_name do
+      inject_into_class File.join("app/models", class_path, "#{file_name}.rb"), class_name do
         "  include Barley::Serializable\n"
       end
     end

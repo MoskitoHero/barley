@@ -23,6 +23,13 @@ class SerializerGeneratorTest < Rails::Generators::TestCase
     assert_file "app/serializers/post_serializer.rb", /class PostSerializer < Barley::Serializer/
   end
 
+  test "should add the serializer and its test for a namespaced model" do
+    run_generator %w[admin/post]
+    assert_file "app/serializers/admin/post_serializer.rb", /class Admin::PostSerializer < Barley::Serializer/
+    assert_file "test/serializers/admin/post_serializer_test.rb", /class Admin::PostSerializerTest < ActiveSupport::TestCase/
+    assert_no_file "app/serializers/admin/admin/post_serializer.rb"
+  end
+
   test "should add a serializer file with custom name" do
     run_generator %w[post --name=CustomPostSerializer]
     assert_file "app/serializers/custom_post_serializer.rb", /class CustomPostSerializer < Barley::Serializer/

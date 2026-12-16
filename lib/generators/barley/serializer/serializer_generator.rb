@@ -9,7 +9,7 @@ module Barley
     def create_serializer_file
       @serializer_name = options[:name] || "#{class_name}Serializer"
       file_name = @serializer_name.underscore
-      template "serializer.erb", File.join("app/serializers", class_path, "#{file_name}.rb")
+      template "serializer.erb", File.join("app/serializers", "#{file_name}.rb")
     end
 
     def create_test_file
@@ -21,12 +21,12 @@ module Barley
 
     def create_rspec_test_file
       file_name = @serializer_name.underscore
-      template "serializer_spec.erb", File.join("spec/serializers", class_path, "#{file_name}_spec.rb")
+      template "serializer_spec.erb", File.join("spec/serializers", "#{file_name}_spec.rb")
     end
 
     def create_minitest_test_file
       file_name = @serializer_name.underscore
-      template "serializer_test.erb", File.join("test/serializers", class_path, "#{file_name}_test.rb")
+      template "serializer_test.erb", File.join("test/serializers", "#{file_name}_test.rb")
     end
   end
 end
