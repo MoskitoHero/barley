@@ -17,6 +17,7 @@
 - Simplified the configuration code
 - Deduplicated the inline serializer definition in `one` and `many`
 - Deduplicated the generators' code and templates
+- Removed the `Barley::Cache` wrapper (the configured cache store is used directly) and simplified the serializer DSL internals
 
 ### 🛠️ Chores
 - Updated the gem publishing workflow to Ruby 3.2, the minimum supported version

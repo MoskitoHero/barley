@@ -23,7 +23,6 @@ class Serializer
 
   private
   def cache_base_key: -> String
-  def defined_attributes: -> Array[Symbol]
   def _serializable_hash: -> Hash[Symbol, untyped]
 
   def root_key: -> Symbol

@@ -30,14 +30,9 @@ module Barley
       #
       # @param keys [Hash<Symbol, Dry::Types>, Array<Symbol>] mix of symbols and hashes of symbols and Dry::Types
       def attributes(*keys)
-        if keys.last.is_a?(Hash)
-          keys.pop.each do |key, type|
-            attribute(key, type: type)
-          end
-        end
         keys.each do |key|
           if key.is_a?(Hash)
-            attribute(key.keys.first, type: key.values.first)
+            key.each { |name, type| attribute(name, type: type) }
           else
             attribute(key)
           end
@@ -92,7 +87,7 @@ module Barley
           end
         end
 
-        self.defined_attributes = (defined_attributes || []) << key_name
+        add_key(key_name)
       end
 
       # Defines a single association for the serializer
@@ -140,7 +135,7 @@ module Barley
 
           el_serializer.new(element, cache: cache, context: @context).serializable_hash
         end
-        self.defined_attributes = (defined_attributes || []) << key_name
+        add_key(key_name)
       end
 
       # Defines a collection association for the serializer
@@ -190,7 +185,7 @@ module Barley
 
         define_method(key_name) do
           elements = object.send(key)
-          return EMPTY_ARRAY if elements.nil? || (elements.respond_to?(:empty?) && elements.empty?)
+          return EMPTY_ARRAY if elements.nil? || elements.empty?
 
           if scope
             elements = if scope.is_a?(Symbol)
@@ -228,10 +223,15 @@ module Barley
 
           result
         end
-        self.defined_attributes = (defined_attributes || []) << key_name
+        add_key(key_name)
       end
 
       private
+
+      # @api private
+      def add_key(key_name)
+        (self.defined_attributes ||= []) << key_name
+      end
 
       # Builds an anonymous serializer class from the block given to `one` or `many`
       #
@@ -272,7 +272,7 @@ module Barley
     def serializable_hash
       # The cached value never includes the root key, so rooted and flat results can share it
       hash = if @cache
-        Barley::Cache.fetch(cache_base_key, expires_in: @expires_in) do
+        Barley.config.cache_store.fetch(cache_base_key, expires_in: @expires_in) do
           _serializable_hash
         end
       else
@@ -288,7 +288,7 @@ module Barley
     #
     # @return [Boolean] whether the cache was cleared
     def clear_cache(key: cache_base_key)
-      Barley::Cache.delete(key)
+      Barley.config.cache_store.delete(key)
     end
 
     # Sets the context object for the serializer
@@ -323,13 +323,6 @@ module Barley
       end
     end
 
-    # @api private
-    #
-    # @return [Array<Symbol>] the defined attributes
-    def defined_attributes
-      self.class.defined_attributes
-    end
-
     # Serializes the object
     #
     # @api private
@@ -337,7 +330,7 @@ module Barley
     #
     # @return [Hash] the serializable hash
     def _serializable_hash
-      attrs = defined_attributes
+      attrs = self.class.defined_attributes
       raise Barley::Error, "No attribute or relation defined in the serializer" if attrs.nil?
 
       return EMPTY_HASH if attrs.empty?
