@@ -357,5 +357,74 @@ module Barley
       }
       assert_equal(expected, serializer.new(@user, context: context).serializable_hash)
     end
+
+    test "many uses the serializer of the associated model when none is given" do
+      serializer = Class.new(Barley::Serializer) do
+        attributes :id
+        many :groups
+      end
+      expected = {
+        id: @user.id,
+        groups: @user.groups.map { |g| GroupSerializer.new(g).serializable_hash }
+      }
+      assert_equal(expected, serializer.new(@user).serializable_hash)
+    end
+
+    test "it wraps the hash in a root key named after the model" do
+      serializer = Class.new(Barley::Serializer) do
+        attributes :id, :email
+      end
+      assert_equal({user: {id: @user.id, email: @user.email}}, serializer.new(@user, root: true).serializable_hash)
+    end
+
+    test "a rooted and a flat result never share a cache entry" do
+      serializer = Class.new(Barley::Serializer) do
+        attributes :id
+      end
+      rooted = {user: {id: @user.id}}
+      flat = {id: @user.id}
+
+      assert_equal(rooted, serializer.new(@user, cache: true, root: true).serializable_hash)
+      assert_equal(flat, serializer.new(@user, cache: true).serializable_hash)
+
+      Barley.config.cache_store.clear
+
+      assert_equal(flat, serializer.new(@user, cache: true).serializable_hash)
+      assert_equal(rooted, serializer.new(@user, cache: true, root: true).serializable_hash)
+    end
+
+    test "many resolves the default serializer of each element" do
+      kennel = Struct.new(:animals).new([Dog.new("Rex"), Cat.new("Kit")])
+      serializer = Class.new(Barley::Serializer) do
+        many :animals
+      end
+      assert_equal({animals: [{dog: "Rex"}, {cat: "Kit"}]}, serializer.new(kennel).serializable_hash)
+    end
+
+    test "many without a serializer does not run a query to pick the first element" do
+      user = User.find(@user.id)
+      serializer = Class.new(Barley::Serializer) do
+        many :groups
+      end
+      queries = []
+      subscriber = ->(*, payload) { queries << payload[:sql] }
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
+        serializer.new(user).serializable_hash
+      end
+      assert_empty(queries.grep(/ORDER BY .* LIMIT/))
+    end
   end
+
+  class DogSerializer < Barley::Serializer
+    attribute :name, key_name: :dog
+  end
+
+  class CatSerializer < Barley::Serializer
+    attribute :name, key_name: :cat
+  end
+
+  Dog = Struct.new(:name)
+  Dog.include(Barley::Serializable)
+  Cat = Struct.new(:name)
+  Cat.include(Barley::Serializable)
 end

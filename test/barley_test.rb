@@ -13,10 +13,13 @@ class BarleyTest < ActiveSupport::TestCase
   end
 
   test "it updates the configuration" do
+    original_cache_store = Barley.config.cache_store
     Barley.configure do |config|
       config.cache_store = :memory_store
     end
     assert_equal :memory_store, Barley.config.cache_store
+  ensure
+    Barley.config.cache_store = original_cache_store
   end
 
   test "it has a cache store" do

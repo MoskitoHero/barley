@@ -98,6 +98,25 @@ module Barley
       assert_mock serializer_mock
     end
 
+    test "as_json applies only inside the root key" do
+      user = users(:one)
+      assert_equal({"user" => {"email" => user.email}}, user.as_json(root: true, only: [:email]))
+    end
+
+    test "as_json applies except inside the root key" do
+      user = users(:one)
+      json = user.as_json(root: true, except: [:email])
+      assert_equal(["user"], json.keys)
+      assert_not_includes(json["user"].keys, "email")
+      assert_includes(json["user"].keys, "id")
+    end
+
+    test "as_json with root and cache does not change the plain result" do
+      user = users(:one)
+      user.as_json(root: true, cache: true)
+      assert_includes(user.as_json(cache: true).keys, "email")
+    end
+
     test "serializer raises error if default serializer is not defined" do
       assert_raises(Barley::Error) do
         Class.new do

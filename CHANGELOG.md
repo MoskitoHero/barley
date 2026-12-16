@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 🐛 Bug fixes
+- Fixed `many` raising a `NameError` when no serializer is given (seen as a "Could not find serializer" `Barley::Error` through `as_json`). It now uses the default serializer of each element, like `one` does, and no longer runs an extra query to find the first element
+- Fixed the `root: true` option raising a `NameError`
+- Fixed rooted and flat results sharing the same cache entry, and `only` / `except` being applied to the root key instead of the attributes when `root: true`
+
 ### 🧹 Refactoring
 - Simplified the configuration code
 - Deduplicated the inline serializer definition in `one` and `many`

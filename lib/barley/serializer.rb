@@ -205,11 +205,17 @@ module Barley
           end
           return EMPTY_ARRAY if elements.empty?
 
-          el_serializer_class = resolved_serializer || element.serializer.class
-          serializer_instance = el_serializer_class.new(nil, cache: cache, context: @context)
-
+          serializer_class = nil
+          serializer_instance = nil
           result = []
           elements.each do |element|
+            # One serializer instance is reused as long as the class does not change,
+            # which is always the case with a given serializer, and usually without one
+            element_serializer_class = resolved_serializer || element.serializer.class
+            unless element_serializer_class.equal?(serializer_class)
+              serializer_class = element_serializer_class
+              serializer_instance = serializer_class.new(nil, cache: cache, context: @context)
+            end
             serializer_instance.object = element
             # This assumes _serializable_hash primarily depends on @object,
             # @context, and @effective_options (set during its own init).
@@ -264,14 +270,16 @@ module Barley
     #
     # @return [Hash] the serializable hash
     def serializable_hash
-      # Cache check first
-      if @cache
+      # The cached value never includes the root key, so rooted and flat results can share it
+      hash = if @cache
         Barley::Cache.fetch(cache_base_key, expires_in: @expires_in) do
           _serializable_hash
         end
       else
         _serializable_hash
       end
+
+      @root ? {root_key => hash} : hash
     end
 
     # Clears the cache for the object
@@ -332,7 +340,7 @@ module Barley
       attrs = defined_attributes
       raise Barley::Error, "No attribute or relation defined in the serializer" if attrs.nil?
 
-      return @root ? {root_key => EMPTY_HASH} : EMPTY_HASH if attrs.nil? || attrs.empty?
+      return EMPTY_HASH if attrs.empty?
 
       hash = {}
       attrs.each do |key|
@@ -340,14 +348,14 @@ module Barley
         hash[key] = value unless value.nil?
       end
 
-      @root ? {root_key => hash} : hash
+      hash
     end
 
     # @api private
     #
     # @return [Symbol] the root key, based on the class name
     def root_key
-      @root_key = object_class.name.underscore.to_sym
+      object.class.name.underscore.to_sym
     end
   end
 end
