@@ -208,30 +208,22 @@ module Barley
           end
           return EMPTY_ARRAY if elements.empty?
 
-          serializer_class = nil
-          serializer_instance = nil
-          result = []
-          elements.each do |element|
-            # One serializer instance is reused as long as the class does not change,
-            # which is always the case with a given serializer, and usually without one
-            element_serializer_class = resolved_serializer || element.serializer.class
-            unless element_serializer_class.equal?(serializer_class)
-              serializer_class = element_serializer_class
-              serializer_instance = serializer_class.new(nil, cache: cache, context: @context)
-            end
-            serializer_instance.object = element
-            # This assumes _serializable_hash primarily depends on @object,
-            # @context, and @effective_options (set during its own init).
-            serialized = serializer_instance.send(:_serializable_hash) # Use send for private method
-
-            next if serialized.nil? || (serialized.respond_to?(:empty?) && serialized.empty?)
-
-            result << serialized
-          end
-
-          result
+          serialize_collection(elements, resolved_serializer, cache)
         end
         add_key(key_name)
+      end
+
+      # Builds the cache key of an object
+      #
+      # @api private
+      # @param object [Object] the object to serialize
+      # @return [String] the cache key
+      def cache_key_for(object)
+        if object.respond_to?(:updated_at) && object.updated_at.present?
+          "#{object.class.name&.underscore}/#{object.id}/#{object.updated_at&.to_i}/barley_cache/"
+        else
+          "#{object.class.name&.underscore}/#{object.id}/barley_cache/"
+        end
       end
 
       private
@@ -304,8 +296,8 @@ module Barley
     # @return [Hash] the serializable hash
     def serializable_hash
       # The cached value never includes the root key, so rooted and flat results can share it
-      hash = if @cache
-        Barley.config.cache_store.fetch(cache_base_key, expires_in: @expires_in) do
+      hash = if @cache && cacheable?(object)
+        Barley.config.cache_store.fetch(cache_base_key, **(@expires_in ? {expires_in: @expires_in} : EMPTY_HASH)) do
           _serializable_hash
         end
       else
@@ -349,10 +341,88 @@ module Barley
     #
     # @return [String] the cache key
     def cache_base_key
-      if object.respond_to?(:updated_at) && object.updated_at.present?
-        "#{object.class.name&.underscore}/#{object.id}/#{object.updated_at&.to_i}/barley_cache/"
-      else
-        "#{object.class.name&.underscore}/#{object.id}/barley_cache/"
+      self.class.cache_key_for(object)
+    end
+
+    # Whether the result for a target can be cached: not under a context, which the cache key ignores,
+    # and only for an object with an id, or unsaved ones would all share one entry
+    #
+    # @api private
+    def cacheable?(target)
+      @context.nil? && target.respond_to?(:id) && !target.id.nil?
+    end
+
+    # Serializes the elements of a `many` association
+    #
+    # One serializer instance is reused as long as the element serializer class does not change,
+    # which is always the case with a given serializer, and usually without one.
+    #
+    # @api private
+    # @param elements [Enumerable] the associated objects
+    # @param resolved_serializer [Class, nil] the serializer given to `many`, if any
+    # @param cache [Boolean, Hash<Symbol, ActiveSupport::Duration>] the cache option of `many`
+    # @return [Array<Hash>] the serialized elements, without the empty ones
+    def serialize_collection(elements, resolved_serializer, cache)
+      return serialize_cached_collection(elements, resolved_serializer, cache) if cache && @context.nil?
+
+      serializer_class = nil
+      serializer_instance = nil
+      result = []
+      elements.each do |element|
+        element_serializer_class = resolved_serializer || element.serializer.class
+        unless element_serializer_class.equal?(serializer_class)
+          serializer_class = element_serializer_class
+          serializer_instance = serializer_class.new(nil, context: @context)
+        end
+        serializer_instance.object = element
+        # This assumes _serializable_hash primarily depends on @object and @context
+        serialized = serializer_instance.send(:_serializable_hash) # Use send for private method
+
+        next if serialized.nil? || (serialized.respond_to?(:empty?) && serialized.empty?)
+
+        result << serialized
+      end
+
+      result
+    end
+
+    # Like `serialize_collection`, but reads and writes the elements that can be cached in one `fetch_multi`,
+    # under the same keys as a serializer built for a single element
+    #
+    # @api private
+    def serialize_cached_collection(elements, resolved_serializer, cache)
+      serializer_class = nil
+      serializer_instance = nil
+      serialize = lambda do |element|
+        element_serializer_class = resolved_serializer || element.serializer.class
+        unless element_serializer_class.equal?(serializer_class)
+          serializer_class = element_serializer_class
+          serializer_instance = serializer_class.new(nil, context: @context)
+        end
+        serializer_instance.object = element
+        serializer_instance.send(:_serializable_hash)
+      end
+
+      expires_in = cache[:expires_in] if cache.is_a?(Hash)
+      by_key = {}
+      entries = elements.map do |element|
+        key = self.class.cache_key_for(element) if cacheable?(element)
+        by_key[key] = element if key
+        [element, key]
+      end
+
+      fetched = EMPTY_HASH
+      unless by_key.empty?
+        fetched = Barley.config.cache_store.fetch_multi(*by_key.keys, **(expires_in ? {expires_in: expires_in} : EMPTY_HASH)) do |key|
+          serialize.call(by_key[key])
+        end
+      end
+
+      entries.filter_map do |element, key|
+        serialized = key ? fetched[key] : serialize.call(element)
+        next if serialized.nil? || (serialized.respond_to?(:empty?) && serialized.empty?)
+
+        serialized
       end
     end
 

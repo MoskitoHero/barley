@@ -13,6 +13,9 @@
 - Fixed the Minitest file created by the generators, which was not valid Ruby and required `rails_helper` instead of `test_helper`
 - Fixed `as_json` turning any `NameError` raised while serializing into a misleading "Could not find serializer" `Barley::Error`
 - Fixed the generators repeating the namespace of the model in the paths (`app/serializers/admin/admin/post_serializer.rb` for `admin/post`). A custom `--name` is now relative to `app/serializers`, so give it with its namespace (`--name=Admin::CustomPostSerializer`)
+- `many` now really caches its elements when you pass `cache:`, instead of silently ignoring it. Entries only expire with `expires_in` or when a record's `updated_at` changes (one second precision), so anything nested in a cached record stays stale until then. Cache entries from earlier versions are not reused
+- Nothing is cached anymore when a `context` is set, or for a record without an `id`. Unsaved records used to share a single entry
+- `cache: true` no longer overrides the default expiry of your cache store
 
 ### 🧹 Refactoring
 - Serializers now generate their hash code once, when they are defined, instead of looping over their keys. A serializer with no attributes of its own now inherits its parent's instead of raising

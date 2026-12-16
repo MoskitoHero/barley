@@ -358,6 +358,27 @@ module Barley
       assert_equal(expected, serializer.new(@user, context: context).serializable_hash)
     end
 
+    test "many caches each element under the key of a serializer built for it" do
+      serializer = Class.new(Barley::Serializer) do
+        attributes :id
+
+        many :groups, cache: {expires_in: 1.hour} do
+          attributes :id, :name
+        end
+      end
+      expected = @user.groups.map { |g| {id: g.id, name: g.name} }
+      assert_not_empty expected
+
+      assert_equal(expected, serializer.new(@user).serializable_hash[:groups])
+
+      group = @user.groups.first
+      key = Barley::Serializer.cache_key_for(group)
+      assert_equal({id: group.id, name: group.name}, Barley.config.cache_store.read(key))
+
+      Barley.config.cache_store.write(key, {id: group.id, name: "cached"})
+      assert_equal "cached", serializer.new(@user).serializable_hash[:groups].first[:name]
+    end
+
     test "attributes named like local variables or keywords are method calls" do
       serializer = Class.new(Barley::Serializer) do
         attribute(:value) { 42 }
@@ -368,6 +389,56 @@ module Barley
       serializer.new(@user).serializable_hash.then do |result|
         assert_equal({value: 42, hash: "digest", end: "last", class: @user.id}, result)
       end
+    end
+
+    test "a cached many never serves the values of another context" do
+      serializer = Class.new(Barley::Serializer) do
+        many(:groups, cache: true) { attribute(:viewer) { context.viewer } }
+      end
+
+      alice = serializer.new(@user).with_context(viewer: "alice").serializable_hash
+      bob = serializer.new(@user).with_context(viewer: "bob").serializable_hash
+
+      assert_equal ["alice"], alice[:groups].map { |g| g[:viewer] }.uniq
+      assert_equal ["bob"], bob[:groups].map { |g| g[:viewer] }.uniq
+    end
+
+    test "a cached serializer never serves the values of another context" do
+      serializer = Class.new(Barley::Serializer) do
+        attributes :id
+        attribute(:viewer) { context.viewer }
+      end
+
+      assert_equal "alice", serializer.new(@user, cache: true).with_context(viewer: "alice").serializable_hash[:viewer]
+      assert_equal "bob", serializer.new(@user, cache: true).with_context(viewer: "bob").serializable_hash[:viewer]
+    end
+
+    test "a cached many does not collapse unsaved records" do
+      holder = Struct.new(:groups)
+      serializer = Class.new(Barley::Serializer) { many(:groups, cache: true) { attributes :name } }
+      groups = %w[one two three].map { |name| Group.new(name: name) }
+
+      assert_equal %w[one two three], serializer.new(holder.new(groups)).serializable_hash[:groups].map { |g| g[:name] }
+    end
+
+    test "a cached many accepts objects without an id" do
+      holder = Struct.new(:items)
+      item = Struct.new(:name)
+      serializer = Class.new(Barley::Serializer) { many(:items, cache: true) { attributes :name } }
+
+      result = serializer.new(holder.new([item.new("a"), item.new("b")])).serializable_hash
+
+      assert_equal [{name: "a"}, {name: "b"}], result[:items]
+    end
+
+    test "cached entries follow the expiry of the store when none is given" do
+      Barley.config.cache_store = ActiveSupport::Cache::MemoryStore.new(expires_in: 60)
+      group_serializer = Class.new(Barley::Serializer) { attributes :id }
+      serializer = Class.new(Barley::Serializer) { many :groups, serializer: group_serializer, cache: true }
+      serializer.new(@user).serializable_hash
+
+      key = group_serializer.cache_key_for(@user.groups.first)
+      assert_not_nil Barley.config.cache_store.instance_variable_get(:@data)[key].expires_at
     end
 
     test "many uses the serializer of the associated model when none is given" do
