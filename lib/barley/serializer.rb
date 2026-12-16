@@ -281,13 +281,14 @@ module Barley
     def initialize(object, cache: false, root: false, context: nil)
       @object = object
       @context = context
-      @root = root
+      # Only the options that are set get an instance variable (an unset one reads as nil):
+      # a smaller object, which matters as `many` builds one per element
+      @root = root if root
       if cache.is_a?(Hash)
         @cache = true
         @expires_in = cache[:expires_in]
-      else
+      elsif cache
         @cache = cache
-        @expires_in = nil
       end
     end
 
@@ -354,8 +355,7 @@ module Barley
 
     # Serializes the elements of a `many` association
     #
-    # One serializer instance is reused as long as the element serializer class does not change,
-    # which is always the case with a given serializer, and usually without one.
+    # Each element gets its own serializer instance, so memoized state never leaks between elements.
     #
     # @api private
     # @param elements [Enumerable] the associated objects
@@ -365,18 +365,9 @@ module Barley
     def serialize_collection(elements, resolved_serializer, cache)
       return serialize_cached_collection(elements, resolved_serializer, cache) if cache && @context.nil?
 
-      serializer_class = nil
-      serializer_instance = nil
       result = []
       elements.each do |element|
-        element_serializer_class = resolved_serializer || element.serializer.class
-        unless element_serializer_class.equal?(serializer_class)
-          serializer_class = element_serializer_class
-          serializer_instance = serializer_class.new(nil, context: @context)
-        end
-        serializer_instance.object = element
-        # This assumes _serializable_hash primarily depends on @object and @context
-        serialized = serializer_instance.send(:_serializable_hash) # Use send for private method
+        serialized = serialize_element(element, resolved_serializer || element.serializer.class)
 
         next if serialized.nil? || (serialized.respond_to?(:empty?) && serialized.empty?)
 
@@ -391,18 +382,6 @@ module Barley
     #
     # @api private
     def serialize_cached_collection(elements, resolved_serializer, cache)
-      serializer_class = nil
-      serializer_instance = nil
-      serialize = lambda do |element|
-        element_serializer_class = resolved_serializer || element.serializer.class
-        unless element_serializer_class.equal?(serializer_class)
-          serializer_class = element_serializer_class
-          serializer_instance = serializer_class.new(nil, context: @context)
-        end
-        serializer_instance.object = element
-        serializer_instance.send(:_serializable_hash)
-      end
-
       expires_in = cache[:expires_in] if cache.is_a?(Hash)
       by_key = {}
       entries = elements.map do |element|
@@ -414,16 +393,32 @@ module Barley
       fetched = EMPTY_HASH
       unless by_key.empty?
         fetched = Barley.config.cache_store.fetch_multi(*by_key.keys, **(expires_in ? {expires_in: expires_in} : EMPTY_HASH)) do |key|
-          serialize.call(by_key[key])
+          element = by_key[key]
+          serialize_element(element, resolved_serializer || element.serializer.class)
         end
       end
 
       entries.filter_map do |element, key|
-        serialized = key ? fetched[key] : serialize.call(element)
+        serialized = key ? fetched[key] : serialize_element(element, resolved_serializer || element.serializer.class)
         next if serialized.nil? || (serialized.respond_to?(:empty?) && serialized.empty?)
 
         serialized
       end
+    end
+
+    # Serializes one element of a `many` association with a serializer of its own, so that instance state
+    # (memoization) never leaks from one element to the next. The context is passed to the constructor
+    # for a custom `initialize`, but only when there is one: a keyword allocates a Hash.
+    #
+    # @api private
+    def serialize_element(element, serializer_class)
+      serializer = if @context.nil?
+        serializer_class.new(element)
+      else
+        serializer_class.new(element, context: @context)
+      end
+
+      serializer.send(:_serializable_hash) # Use send for private method
     end
 
     # Serializes the object

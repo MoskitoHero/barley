@@ -441,6 +441,53 @@ module Barley
       assert_not_nil Barley.config.cache_store.instance_variable_get(:@data)[key].expires_at
     end
 
+    test "a nested serializer never carries instance state to the next record" do
+      child = Struct.new(:name)
+      parent = Struct.new(:child)
+      root = Struct.new(:parents)
+      serializer = Class.new(Barley::Serializer) do
+        many :parents do
+          one :child do
+            attribute(:upper) { @upper ||= object.name.upcase }
+          end
+        end
+      end
+      tree = root.new([parent.new(child.new("Alice")), parent.new(child.new("Bob"))])
+
+      assert_equal %w[ALICE BOB], serializer.new(tree).serializable_hash[:parents].map { |p| p[:child][:upper] }
+    end
+
+    test "many never carries the memoized state of a serializer from one element to the next" do
+      item = Struct.new(:name)
+      root = Struct.new(:items)
+      serializer = Class.new(Barley::Serializer) do
+        many :items do
+          attribute(:upper) { @upper ||= object.name.upcase }
+        end
+      end
+      tree = root.new([item.new("Alice"), item.new("Bob")])
+
+      assert_equal %w[ALICE BOB], serializer.new(tree).serializable_hash[:items].map { |i| i[:upper] }
+    end
+
+    test "many gives the context to the initializer of its element serializers" do
+      holder = Struct.new(:items)
+      item = Struct.new(:name)
+      element_serializer = Class.new(Barley::Serializer) do
+        attribute(:label) { "#{@prefix}#{object.name}" }
+
+        def initialize(object, **)
+          super
+          @prefix = "#{context&.prefix}:"
+        end
+      end
+      serializer = Class.new(Barley::Serializer) { many :items, serializer: element_serializer }
+
+      result = serializer.new(holder.new([item.new("a")])).with_context(prefix: "ctx").serializable_hash
+
+      assert_equal [{label: "ctx:a"}], result[:items]
+    end
+
     test "many uses the serializer of the associated model when none is given" do
       serializer = Class.new(Barley::Serializer) do
         attributes :id
