@@ -6,6 +6,7 @@
 - Updated the gem publishing workflow to Ruby 3.2, the minimum supported version
 - Added the `minitest-mock` development dependency, as Minitest 6 no longer ships `minitest/mock`
 - Added Ruby 4.0 to the CI test matrix
+- Removed an empty Rake task stub
 
 ## 0.9.0 (2024-04-29)
 
