@@ -24,7 +24,7 @@
 - Added Ruby 4.0 to the CI test matrix
 - Removed an empty Rake task stub
 
-## 0.9.0 (2024-04-29)
+## 0.9.0 (2025-04-29)
 
 ### 💥 BREAKING CHANGES
 - `except` and `only` keywords introduced in 0.7.0 are now removed from `Serializer.new` arguments. They are still available on the `Model.as_json` method.
