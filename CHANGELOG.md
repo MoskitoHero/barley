@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### 🧹 Refactoring
+- Simplified the configuration code
+
 ### 🛠️ Chores
 - Updated the gem publishing workflow to Ruby 3.2, the minimum supported version
 - Added the `minitest-mock` development dependency, as Minitest 6 no longer ships `minitest/mock`

@@ -9,7 +9,6 @@ module Barley
   self.config = Configuration.new
 
   def self.configure
-    self.config ||= Configuration.new
     yield(config)
   end
 
