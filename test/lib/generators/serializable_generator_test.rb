@@ -35,6 +35,14 @@ class SerializableGeneratorTest < Rails::Generators::TestCase
     assert_file "test/serializers/post_serializer_test.rb", /class PostSerializerTest < ActiveSupport::TestCase/
   end
 
+  test "the generated serializer test file is valid Ruby and uses the test helper" do
+    run_generator %w[post]
+    assert_file "test/serializers/post_serializer_test.rb" do |content|
+      assert_includes content, 'require "test_helper"'
+      RubyVM::InstructionSequence.compile(content)
+    end
+  end
+
   test "should add a serializer test file with custom name" do
     run_generator %w[post --name=CustomPostSerializer]
     assert_file "test/serializers/custom_post_serializer_test.rb", /class CustomPostSerializerTest < ActiveSupport::TestCase/
