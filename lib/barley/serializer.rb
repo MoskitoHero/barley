@@ -73,11 +73,11 @@ module Barley
       # @raise [Barley::InvalidAttributeError] if the value does not match the type - when a type is provided
       def attribute(key, key_name: nil, type: nil, &block)
         key_name ||= key
-        define_method(key_name) do
-          value = block ? instance_eval(&block) : object.send(key)
-          if type.nil?
-            value
-          else
+
+        if type
+          define_method(key_name) do
+            value = block ? instance_eval(&block) : object.send(key)
+
             unless type.valid?(value)
               raise Barley::InvalidAttributeError,
                 "Invalid value type found for attribute #{key_name}::#{type.name}: #{value}::#{value.class}"
@@ -85,6 +85,14 @@ module Barley
 
             type[value]
           end
+        elsif block.nil?
+          define_method(key_name) { object.send(key) }
+        elsif block.parameters.empty?
+          # A block without parameters becomes the method itself: no instance_eval (and no proc rebinding) per call
+          define_method(key_name, &block)
+        else
+          # instance_eval yields the serializer to a block that takes a parameter, even an optional one
+          define_method(key_name) { instance_eval(&block) }
         end
 
         add_key(key_name)
@@ -231,6 +239,29 @@ module Barley
       # @api private
       def add_key(key_name)
         (self.defined_attributes ||= []) << key_name
+        define_serializable_hash
+      end
+
+      # Generates `_serializable_hash` as straight-line code, one line per key, instead of looping over
+      # the keys and calling `send` for each of them. Keys that are not plain method names use `__send__`.
+      #
+      # @api private
+      def define_serializable_hash
+        lines = defined_attributes.map do |key|
+          # An explicit receiver, so that a key named like a local variable or a keyword is still a method call
+          call = key.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) ? "self.#{key}" : "__send__(#{key.inspect})"
+          "value = #{call}\n  hash[#{key.inspect}] = value unless value.nil?"
+        end
+
+        remove_method(:_serializable_hash) if private_method_defined?(:_serializable_hash, false)
+
+        class_eval <<~RUBY, __FILE__, __LINE__ + 1
+          private def _serializable_hash
+            hash = {}
+            #{lines.join("\n  ")}
+            hash
+          end
+        RUBY
       end
 
       # Builds an anonymous serializer class from the block given to `one` or `many`
@@ -259,10 +290,12 @@ module Barley
       @object = object
       @context = context
       @root = root
-      @cache, @expires_in = if cache.is_a?(Hash)
-        [true, cache[:expires_in]]
+      if cache.is_a?(Hash)
+        @cache = true
+        @expires_in = cache[:expires_in]
       else
-        [cache, nil]
+        @cache = cache
+        @expires_in = nil
       end
     end
 

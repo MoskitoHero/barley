@@ -358,6 +358,18 @@ module Barley
       assert_equal(expected, serializer.new(@user, context: context).serializable_hash)
     end
 
+    test "attributes named like local variables or keywords are method calls" do
+      serializer = Class.new(Barley::Serializer) do
+        attribute(:value) { 42 }
+        attribute(:hash) { "digest" }
+        attribute(:name, key_name: :end) { "last" }
+        attribute(:id, key_name: :class)
+      end
+      serializer.new(@user).serializable_hash.then do |result|
+        assert_equal({value: 42, hash: "digest", end: "last", class: @user.id}, result)
+      end
+    end
+
     test "many uses the serializer of the associated model when none is given" do
       serializer = Class.new(Barley::Serializer) do
         attributes :id
@@ -412,6 +424,25 @@ module Barley
         serializer.new(user).serializable_hash
       end
       assert_empty(queries.grep(/ORDER BY .* LIMIT/))
+    end
+
+    test "attribute blocks that take a parameter receive the serializer" do
+      serializer = Class.new(Barley::Serializer) do
+        attribute(:a) { |serializer| serializer.object.id }
+        attribute(:b, &proc { |serializer = nil| serializer.object.id })
+        attribute(:c) { nil }
+      end
+
+      assert_equal({a: @user.id, b: @user.id}, serializer.new(@user).serializable_hash)
+    end
+
+    test "keys that are not plain method names are serialized" do
+      serializer = Class.new(Barley::Serializer) do
+        attribute(:id, key_name: :"foo-bar")
+        attribute(:id, key_name: :Foo)
+      end
+
+      assert_equal({"foo-bar": @user.id, Foo: @user.id}, serializer.new(@user).serializable_hash)
     end
   end
 

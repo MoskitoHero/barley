@@ -15,6 +15,7 @@
 - Fixed the generators repeating the namespace of the model in the paths (`app/serializers/admin/admin/post_serializer.rb` for `admin/post`). A custom `--name` is now relative to `app/serializers`, so give it with its namespace (`--name=Admin::CustomPostSerializer`)
 
 ### 🧹 Refactoring
+- Serializers now generate their hash code once, when they are defined, instead of looping over their keys. A serializer with no attributes of its own now inherits its parent's instead of raising
 - Simplified the configuration code
 - Deduplicated the inline serializer definition in `one` and `many`
 - Deduplicated the generators' code and templates
