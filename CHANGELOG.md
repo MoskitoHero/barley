@@ -4,6 +4,7 @@
 
 ### 🧹 Refactoring
 - Simplified the configuration code
+- Deduplicated the inline serializer definition in `one` and `many`
 
 ### 🛠️ Chores
 - Updated the gem publishing workflow to Ruby 3.2, the minimum supported version

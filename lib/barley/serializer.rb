@@ -130,19 +130,13 @@ module Barley
       # @param block [Proc] a block to use to define the serializer inline
       def one(key, key_name: nil, serializer: nil, cache: false, &block)
         key_name ||= key
-        resolved_serializer = serializer
-        resolved_serializer_from_block = nil
-        if block && !serializer
-          resolved_serializer_from_block = Class.new(Barley::Serializer) do
-            instance_eval(&block)
-          end
-        end
+        resolved_serializer = serializer || inline_serializer(block)
 
         define_method(key_name) do
           element = object.send(key)
           return EMPTY_HASH if element.nil?
 
-          el_serializer = resolved_serializer || resolved_serializer_from_block || element.serializer.class
+          el_serializer = resolved_serializer || element.serializer.class
 
           el_serializer.new(element, cache: cache, context: @context).serializable_hash
         end
@@ -192,13 +186,7 @@ module Barley
       # @param block [Proc] a block to use to define the serializer inline
       def many(key, key_name: nil, serializer: nil, cache: false, scope: nil, &block)
         key_name ||= key
-        resolved_serializer = serializer
-        resolved_serializer_from_block = nil
-        if block && !serializer
-          resolved_serializer_from_block = Class.new(Barley::Serializer) do
-            instance_eval(&block)
-          end
-        end
+        resolved_serializer = serializer || inline_serializer(block)
 
         define_method(key_name) do
           elements = object.send(key)
@@ -217,7 +205,7 @@ module Barley
           end
           return EMPTY_ARRAY if elements.empty?
 
-          el_serializer_class = resolved_serializer || resolved_serializer_from_block || element.serializer.class
+          el_serializer_class = resolved_serializer || element.serializer.class
           serializer_instance = el_serializer_class.new(nil, cache: cache, context: @context)
 
           result = []
@@ -235,6 +223,19 @@ module Barley
           result
         end
         self.defined_attributes = (defined_attributes || []) << key_name
+      end
+
+      private
+
+      # Builds an anonymous serializer class from the block given to `one` or `many`
+      #
+      # @api private
+      # @param block [Proc, nil] the block defining the serializer
+      # @return [Class, nil] the serializer class, or nil when there is no block
+      def inline_serializer(block)
+        return unless block
+
+        Class.new(Barley::Serializer) { instance_eval(&block) }
       end
     end
 
