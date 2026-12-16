@@ -81,6 +81,8 @@ Or install it yourself as:
 $ gem install barley
 ```
 
+Barley is tested on Ruby 3.2, 3.3, 3.4 and 4.0, and requires Rails 7.1 or later.
+
 ## Defining the serializer
 
 Barley uses the model name to find the serializer class. For example, if you have a `User` model, Barley will look for a `UserSerializer` class.
