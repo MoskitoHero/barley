@@ -19,9 +19,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      RAILS_VERSION: ${{ matrix.rails-version }}
     strategy:
+      fail-fast: false
       matrix:
         ruby-version: ["3.2", "3.3", "3.4", "4.0"]
+        rails-version: ["7.1", "7.2", "8.0", "8.1"]
 
     steps:
       - uses: actions/checkout@v4
