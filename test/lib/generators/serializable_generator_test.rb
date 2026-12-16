@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "generators/serializable/serializable_generator"
+require "generators/barley/serializable/serializable_generator"
 require "minitest/mock"
 
 class SerializableGeneratorTest < Rails::Generators::TestCase
-  tests SerializableGenerator
+  tests Barley::SerializableGenerator
   destination Rails.root.join("tmp/generators")
   setup :prepare_destination
 
@@ -18,6 +18,18 @@ class SerializableGeneratorTest < Rails::Generators::TestCase
 
   teardown do
     FileUtils.rm_rf(destination_root)
+  end
+
+  test "it is found as barley:serializable" do
+    assert $LOAD_PATH.resolve_feature_path("generators/barley/serializable/serializable_generator")
+    assert_equal Barley::SerializableGenerator, Rails::Generators.find_by_namespace("barley:serializable")
+  end
+
+  test "a missing model fails before any file is generated" do
+    generator = Barley::SerializableGenerator.new(%w[comment], {}, destination_root: destination_root)
+    assert_raises(Thor::Error) { capture(:stdout) { generator.invoke_all } }
+    assert_no_file "app/serializers/comment_serializer.rb"
+    assert_no_file "test/serializers/comment_serializer_test.rb"
   end
 
   test "should add a serializer file" do

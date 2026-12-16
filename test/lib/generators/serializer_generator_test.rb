@@ -1,16 +1,21 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "generators/serializer/serializer_generator"
+require "generators/barley/serializer/serializer_generator"
 require "minitest/mock"
 
 class SerializerGeneratorTest < Rails::Generators::TestCase
-  tests SerializerGenerator
+  tests Barley::SerializerGenerator
   destination Rails.root.join("tmp/generators")
   setup :prepare_destination
 
   teardown do
     FileUtils.rm_rf(destination_root)
+  end
+
+  test "it is found as barley:serializer" do
+    assert $LOAD_PATH.resolve_feature_path("generators/barley/serializer/serializer_generator")
+    assert_equal Barley::SerializerGenerator, Rails::Generators.find_by_namespace("barley:serializer")
   end
 
   test "should add a serializer file" do
