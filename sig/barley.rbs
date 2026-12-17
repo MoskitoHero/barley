@@ -1,7 +1,15 @@
 module Barley
   VERSION: String
 
-  @config: Barley::Configuration
+  @config: Configuration
 
-  def self.configure: -> untyped
+  def self.config: -> Configuration
+  def self.config=: (Configuration config) -> Configuration
+  def self.configure: () { (Configuration config) -> void } -> void
+
+  class Error < StandardError
+  end
+
+  class InvalidAttributeError < Error
+  end
 end

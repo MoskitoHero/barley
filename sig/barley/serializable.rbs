@@ -1,6 +1,10 @@
 module Barley
   module Serializable
-    def serializer: (ActiveRecord::Base klass, ?cache: bool | Hash[Symbol, ActiveSupport::Duration]) -> untyped
-    def as_json: (?options: Hash[Symbol, untyped]) -> Hash[Symbol, untyped]
+    module ClassMethods
+      def serializer: (singleton(Serializer) klass, ?cache: bool | Hash[Symbol, ActiveSupport::Duration]) -> void
+    end
+
+    def serializer: -> Serializer
+    def as_json: (?Hash[Symbol, untyped]? options) -> Hash[String, untyped]
   end
 end
