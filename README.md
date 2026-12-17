@@ -4,11 +4,17 @@
 [![Gem Version](https://badge.fury.io/rb/barley.svg)](https://badge.fury.io/rb/barley)
 ![Static Badge](https://img.shields.io/badge/Cereal%20-%20100%25%20-%20darklime)
 
-Barley is a fast and efficient ActiveModel serializer.
+Barley is a fast and efficient ActiveModel serializer, in pure Ruby.
 
 Cerealize your ActiveModel objects into flat hashes with a clear, yet versatile DSL, and caching and type-checking baked in. Our daily bread is to make your API faster.
 
-You don't believe us? Check out the [benchmarks](https://github.com/MoskitoHero/barley/tree/main/benchmarks#readme). 😎
+## Why Barley?
+
+- **Fast without a C extension.** On a collection, Barley is faster than Alba, Blueprinter, Turbostreamer and AMS, with nothing to compile.
+- **Light on memory, and lighter with a cache.** A cached single resource allocates 2.7 kB, about a third of what Panko or oj_serializers allocate, and serializes about 4 times faster.
+- **A familiar DSL.** `attributes`, `one`, `many`, scopes, inline blocks and context: if you have used AMS, you already know it.
+
+The figures come from the [benchmarks](https://github.com/MoskitoHero/barley/tree/main/benchmarks#readme), which you can run yourself. Caching pays off when serializing costs more than reading your cache store, so measure it on your own data.
 
 ## Installation
 
