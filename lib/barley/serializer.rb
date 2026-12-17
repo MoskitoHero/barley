@@ -43,10 +43,9 @@ module Barley
       #
       # Type checking is done with Dry::Types. If a type is not provided, the value is returned as is.
       # Dry::Types can be used to coerce the value to the desired type and to check constraints.
+      # An attribute whose value is `nil` is left out of the hash.
       #
       # @see https://dry-rb.org/gems/dry-types/main/
-      #
-      # @raise [Dry::Types::ConstraintError] if the type does not match
       #
       # @example simple attribute
       #   attribute :id
@@ -126,6 +125,8 @@ module Barley
       #   one :group, cache: {expires_in: 1.hour}
       #   # => {group: {id: 1234, name: "Group 1"}}
       #
+      # @note A `nil` association gives `{}`.
+      #
       # @param key [Symbol] the association name
       # @param key_name [Symbol] the key name in the hash
       # @param serializer [Class] the serializer to use
@@ -181,11 +182,18 @@ module Barley
       # @example using a lambda scope
       #   many :groups, scope: -> { order(id: :asc).limit(1) }
       #   # => {groups: [{id: 1234, name: "Group 1"}]}
+      #
+      # @example using a lambda scope that reads the context
+      #   many :groups, scope: ->(context) { where(language: context.language) }
+      #
+      # @note An empty collection gives `[]`. Each element gets a serializer of its own.
+      #   With `cache`, the elements are read and written in the store in bulk; nothing is cached when a context is set.
+      #
       # @param key [Symbol] the association name
       # @param key_name [Symbol] the key name in the hash
       # @param serializer [Class] the serializer to use
       # @param cache [Boolean, Hash<Symbol, ActiveSupport::Duration>] whether to cache the result, or a hash with options for the cache
-      # @param scope [Symbol, Proc] the scope to use to fetch the elements
+      # @param scope [Symbol, Proc] a named scope of the associated model, or a lambda run on the elements (it receives the context when it takes one argument)
       # @param block [Proc] a block to use to define the serializer inline
       def many(key, key_name: nil, serializer: nil, cache: false, scope: nil, &block)
         key_name ||= key

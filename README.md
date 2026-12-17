@@ -56,6 +56,8 @@ Then call `as_json` on your model.
 User.find(1).as_json
 ```
 
+An attribute whose value is `nil` is left out of the hash (`false` is kept). A `one` association that is `nil` gives `{}`, and an empty `many` gives `[]`.
+
 The [API documentation](https://rubydoc.info/github/MoskitoHero/barley/main) lists every method and option, with examples.
 
 ## Guides
@@ -103,17 +105,27 @@ PostSerializer.new(post).with_context(current_user: current_user).serializable_h
 
 ### Caching
 
-Turn caching on for a model, for one serializer, or for one association.
+Turn caching on for one call, for one serializer, or for one association.
+
+```ruby
+user.as_json(cache: true)                                  # or cache: {expires_in: 1.hour}
+UserSerializer.new(user, cache: true).serializable_hash
+```
+
+`serializer UserSerializer, cache: true` in a model sets the default for `user.serializer` only. `as_json` ignores it, so pass `cache:` to `as_json` as above.
 
 ```ruby
 class User < ApplicationRecord
   include Barley::Serializable
 
-  serializer UserSerializer, cache: true # or cache: {expires_in: 1.hour}
+  serializer UserSerializer, cache: true
 end
+
+user.serializer.serializable_hash # cached
+user.as_json                      # not cached
 ```
 
-The cache key is built from the serializer, the class, the id and `updated_at`, and an entry expires only with `expires_in` or when `updated_at` changes (one second granularity): an association nested in a cached object stays stale until then. Nothing is cached when a `context` is set, since the key ignores it, nor for an object without an `id` (an unsaved record). The default store is `ActiveSupport::Cache::MemoryStore`. Change it in an initializer:
+The cache key is built from the serializer, the class, the id and `updated_at`. A change of `updated_at` (one second granularity) selects a new key, and the old entry stays in the store until the store evicts it or its `expires_in` passes; with no `expires_in`, the store's own default expiry applies. An association nested in a cached object stays stale until the object's `updated_at` changes or its entry expires. Nothing is cached when a `context` is set, since the key ignores it, nor for an object without an `id` (an unsaved record). The default store is `ActiveSupport::Cache::MemoryStore`. Change it in an initializer:
 
 ```ruby
 # config/initializers/barley.rb
@@ -151,7 +163,7 @@ Run them with `--help` for the options.
 
 ## Design choices
 
-- **`as_json` is overridden.** The serializer is the only place that defines the output, so `include` is not supported. `only` and `except` apply to the top-level keys of the resulting hash. Pass `serializer:` or `cache:` to choose a serializer or cache for one call: `user.as_json(serializer: CustomUserSerializer, cache: true)`.
+- **`as_json` is overridden.** The serializer is the only place that defines the output, so `include` is not supported. `only` and `except` apply to the top-level keys of the resulting hash (the keys inside the root with `root: true`). Pass `serializer:` or `cache:` to choose a serializer or cache for one call: `user.as_json(serializer: CustomUserSerializer, cache: true)`.
 - **No JSON:API.** We prefer to keep it simple and fast.
 
 ## Contributing

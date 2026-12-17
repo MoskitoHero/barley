@@ -13,7 +13,7 @@ module Barley
   #    serializer MyCustomItemSerializer, cache: true
   #   end
   #
-  #   #> Item.as_json
+  #   #> Item.new.as_json
   module Serializable
     extend ActiveSupport::Concern
 
@@ -26,6 +26,9 @@ module Barley
       #
       # @example with cache and expires_in
       #   serializer ItemSerializer, cache: {expires_in: 1.hour}
+      #
+      # @note The cache option is the default of the `serializer` instance method only: `as_json` ignores it,
+      #   so pass `cache:` to `as_json` to cache its result.
       #
       # @param klass [Class] the serializer class
       # @param cache [Boolean, Hash<Symbol, ActiveSupport::Duration>] whether to cache the result, or a hash with options for the cache
@@ -51,12 +54,16 @@ module Barley
 
       # Serializes the model
       #
-      # @note this method does not provide default rails options like `only` or `except`.
-      #   This is because the Barley serializer should be the only place where the attributes are defined.
+      # @note this method does not support the Rails `include` option, because the Barley serializer
+      #   should be the only place where the attributes are defined. `only` and `except` filter the keys of the
+      #   resulting hash (the keys inside the root key with `root: true`).
+      # @note the cache option of the model's `serializer` declaration is not used here: pass `cache:` to cache the result.
       #
       # @option options [Class] :serializer the serializer to use
       # @option options [Boolean, Hash<Symbol, ActiveSupport::Duration>] :cache whether to cache the result, or a hash with options for the cache
       # @option options [Boolean] :root whether to include the root key
+      # @option options [Array<Symbol>] :only the keys to keep
+      # @option options [Array<Symbol>] :except the keys to remove
       #
       # @return [Hash] the serialized attributes
       def as_json(options = nil)
