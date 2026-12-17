@@ -3,7 +3,11 @@
 ## 0.10.0 (2026-12-17)
 
 ### 💥 BREAKING CHANGES
-- The generators are now namespaced as documented in the README: use `rails generate barley:serializer` and `rails generate barley:serializable`. The `serializer` and `serializable` commands no longer exist.
+- The generators are now namespaced as documented in the README. The `serializer` and `serializable` commands no longer exist.
+    ```sh
+    rails generate barley:serializer User
+    rails generate barley:serializable User
+    ```
 - Removed the `--name` option from `rails generate barley:serializable`. The model failed to load with a custom serializer name, because `include Barley::Serializable` looks for `<Model>Serializer`. The `barley:serializer` generator keeps its `--name` option.
 
 ### ⚠️ Deprecations
@@ -14,35 +18,64 @@
   ```
 
 ### 🐛 Bug fixes
-- Fixed `many` raising a `NameError` when no serializer is given (seen as a "Could not find serializer" `Barley::Error` through `as_json`). It now uses the default serializer of each element, like `one` does, and no longer runs an extra query to find the first element
-- Fixed the `root: true` option raising a `NameError`
-- Fixed rooted and flat results sharing the same cache entry, and `only` / `except` being applied to the root key instead of the attributes when `root: true`
-- Fixed the Minitest file created by the generators, which was not valid Ruby and required `rails_helper` instead of `test_helper`
-- Fixed `as_json` turning any `NameError` raised while serializing into a misleading "Could not find serializer" `Barley::Error`
-- Fixed the generators repeating the namespace of the model in the paths (`app/serializers/admin/admin/post_serializer.rb` for `admin/post`). A custom `--name` is now relative to `app/serializers`, so give it with its namespace (`--name=Admin::CustomPostSerializer`)
-- `many` now really caches its elements when you pass `cache:`, instead of silently ignoring it. Entries only expire with `expires_in` or when a record's `updated_at` changes (one second precision), so anything nested in a cached record stays stale until then. Cache entries from earlier versions are not reused
+#### Serialization
+- Fixed `many` raising a `NameError` when no serializer is given. It now uses the default serializer of each element, like `one` does, and no longer runs an extra query to find the first element
+    ```ruby
+    class UserSerializer < Barley::Serializer
+        attributes :id, :name
+        many :posts # uses PostSerializer
+    end
+    ```
+- Fixed a serializer with no attributes of its own raising instead of inheriting its parent's
+- `many` builds a serializer for each element, so memoizing in an instance variable no longer leaks one record's value into the next
+    ```ruby
+    attribute :shout do
+      @shout ||= object.title.upcase # used to return the first post's title for every post
+    end
+    ```
+
+#### `root`, `only` and `except`
+- Fixed the `root: true` option raising a `NameError`, and `as_json` turning any `NameError` raised while serializing into a misleading "Could not find serializer" `Barley::Error`
+- Fixed `only` / `except` being applied to the root key instead of the attributes when `root: true`
+    ```ruby
+    user.as_json(root: true, only: [:id])
+    # => { user: { id: 1 } }
+    ```
+
+#### Caching
+- Fixed cache entries being shared between two serializers of the same record, and between rooted and flat results. Cache entries from earlier versions are not reused
+- `many` now really caches its elements when you pass `cache:`, instead of silently ignoring it. Entries only expire with `expires_in` or when a record's `updated_at` changes (one second precision), so anything nested in a cached record stays stale until then
+    ```ruby
+    many :posts, cache: {expires_in: 1.hour}
+    ```
 - Nothing is cached anymore when a `context` is set, or for a record without an `id`. Unsaved records used to share a single entry
 - `cache: true` no longer overrides the default expiry of your cache store
-- `many` builds a serializer for each element, so memoizing in an instance variable (`@upper ||= ...`) no longer leaks one record's value into the next
-- Cache entries are now kept apart per serializer, so two serializers for the same record can't return each other's fields
+
+#### Generators
+- Fixed the generators repeating the namespace of the model in the paths. A custom `--name` of `barley:serializer` is now relative to `app/serializers`, so give it with its namespace
+    ```sh
+    rails generate barley:serializer Admin::Post
+    # app/serializers/admin/post_serializer.rb (was app/serializers/admin/admin/post_serializer.rb)
+    rails generate barley:serializer Admin::Post --name=Admin::CustomPostSerializer
+    ```
+- Fixed the Minitest file created by the generators, which was not valid Ruby and required `rails_helper` instead of `test_helper`
 
 ### 🧹 Refactoring
-- Serializers now generate their hash code once, when they are defined. Collections are about 40% faster (939 to 1331 i/s) and single resources about 9% (Ruby 3.4, YJIT), at the cost of about 20% more memory on collections, since `many` builds a serializer per element. A serializer with no attributes of its own now inherits its parent's instead of raising
-- Simplified the configuration code
-- Deduplicated the inline serializer definition in `one` and `many`
-- Deduplicated the generators' code and templates
-- Removed the `Barley::Cache` wrapper (the configured cache store is used directly) and simplified the serializer DSL internals
+- Serializers now generate their hash code once, when they are defined. Collections are about 40% faster (939 to 1331 i/s) and single resources about 9% (Ruby 3.4, YJIT), at the cost of about 20% more memory on collections, since `many` builds a serializer per element
+- Simplified the configuration code and the serializer DSL internals, and deduplicated the inline serializer definition in `one` and `many` and the generators' code and templates. Removed the `Barley::Cache` wrapper (the configured cache store is used directly)
 
 ### 🛠️ Chores
+#### CI and dependencies
 - Updated the gem publishing workflow to Ruby 3.2, the minimum supported version
-- Added the `minitest-mock` development dependency, as Minitest 6 no longer ships `minitest/mock`
 - Added Ruby 4.0 to the CI test matrix
 - Added Rails 7.1, 7.2, 8.0 and 8.1 to the CI test matrix. Use `RAILS_VERSION=7.2 bundle install` to test against a given Rails version locally
+- Added the `minitest-mock` development dependency, as Minitest 6 no longer ships `minitest/mock`
 - Removed an empty Rake task stub
+
+#### Benchmarks
 - Added `benchmarks/regression.rb`, which compares the speed and allocations of Barley with a git revision and needs no extra gem
-- Removed the unused `pg` gem from the benchmarks, and the results of the non-default YJIT and OJ configurations from their README
-- Replaced the unmaintained JSerializer, SimpleAMS and FastSerializer with Grape::Entity and Oj::Serializer in the benchmarks, and removed the unused Primalize gem
-- Upgraded the benchmarks to Rails 8 and refreshed their results with the latest version of every gem
+- Replaced the unmaintained JSerializer, SimpleAMS and FastSerializer with Grape::Entity and Oj::Serializer, and removed the unused `pg` and Primalize gems
+- Upgraded the benchmarks to Rails 8 and refreshed their results with the latest version of every gem (the results of the non-default YJIT and OJ configurations are removed from their README)
 - Fixed the Representable benchmark of a single resource, which output its comments as `#<Comment:0x...>` instead of hashes
 
 ## 0.9.0 (2025-04-29)
