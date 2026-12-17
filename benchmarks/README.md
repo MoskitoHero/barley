@@ -269,3 +269,12 @@ The scripts above compare Barley to other serializers and need many gems. To che
 bundle exec ruby benchmarks/regression.rb          # the working copy only
 bundle exec ruby benchmarks/regression.rb main     # the working copy against the `lib` of a git revision (`main`, a SHA, a tag)
 ```
+
+It times three scenarios: `plain`, `cached` (`cache: true`) and `context` (`with_context`). Example, the working copy against `main` (Ruby 3.4.4, YJIT enabled), after caching the context `Struct` class:
+
+```shell
+                  us/call      allocations
+plain       3.51 ->  3.49       48 ->   48  (-0.6% time)
+cached      7.63 ->  7.85       69 ->   69  (+2.8% time)
+context     6.62 ->  5.05       91 ->   71  (-23.8% time)
+```

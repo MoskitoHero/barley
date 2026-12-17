@@ -4,6 +4,8 @@ module Barley
   class Serializer
     EMPTY_ARRAY = [].freeze
     EMPTY_HASH = {}.freeze
+    # Struct classes of the contexts, by ordered keys, so with_context builds each class once
+    CONTEXT_CLASSES = Concurrent::Map.new
 
     attr_accessor :object, :context
 
@@ -349,7 +351,7 @@ module Barley
 
     # Sets the context object for the serializer
     #
-    # The context object is a Struct built from the given arguments.
+    # The context object is a Struct built from the given arguments (its class is shared by every call with the same keys, in the same order).
     # It can be used to pass additional data to the serializer. The context object is accessible in the serializer with the `context` attribute.
     # @example
     #   serializer.with_context(current_user: current_user, locale: I18n.locale)
@@ -361,7 +363,8 @@ module Barley
     # @param args [Hash] the context object attributes
     # @return [Barley::Serializer] the serializer
     def with_context(**args)
-      @context = Struct.new(*args.keys).new(*args.values)
+      keys = args.keys
+      @context = CONTEXT_CLASSES.compute_if_absent(keys) { Struct.new(*keys) }.new(*args.values)
 
       self
     end

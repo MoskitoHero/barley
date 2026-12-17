@@ -30,7 +30,8 @@ if (lib = ENV["BARLEY_LIB"])
   user = User.new(1, "John", "john@example.com", Array.new(20) { |i| Item.new(i, "group#{i}") }, Item.new(1, "profile"))
   scenarios = {
     "plain" => -> { UserSerializer.new(user).serializable_hash },
-    "cached" => -> { UserSerializer.new(user, cache: true).serializable_hash }
+    "cached" => -> { UserSerializer.new(user, cache: true).serializable_hash },
+    "context" => -> { UserSerializer.new(user).with_context(user: 1, locale: :en).serializable_hash }
   }
 
   results = scenarios.to_h do |name, scenario|

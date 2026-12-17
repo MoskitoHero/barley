@@ -415,6 +415,17 @@ module Barley
       end
     end
 
+    test "with_context shares the Struct class for the same keys without sharing values" do
+      a = Barley::Serializer.new(@user).with_context(x: 1, y: 2).context
+      b = Barley::Serializer.new(@user).with_context(x: 3, y: 4).context
+      swapped = Barley::Serializer.new(@user).with_context(y: 5, x: 6).context
+
+      assert_same a.class, b.class
+      assert_not_same a.class, swapped.class
+      assert_equal [1, 2, 3, 4], [a.x, a.y, b.x, b.y]
+      assert_equal [6, 5], [swapped.x, swapped.y]
+    end
+
     test "a cached many never serves the values of another context" do
       serializer = Class.new(Barley::Serializer) do
         many(:groups, cache: true) { attribute(:viewer) { context.viewer } }
