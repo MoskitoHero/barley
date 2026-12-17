@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-17)
 
 ### 💥 BREAKING CHANGES
 - The generators are now namespaced as documented in the README: use `rails generate barley:serializer` and `rails generate barley:serializable`. The `serializer` and `serializable` commands no longer exist.
