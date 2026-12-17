@@ -141,7 +141,7 @@ alba_with_transformation:     657901 allocated - 2.78x more
 Gem versions:
 active_model_serializers: 0.10.16
 alba: 4.0.3
-barley: 0.9.0
+barley: 0.10.0
 blueprinter: 1.3.0
 grape-entity: 1.1.0
 oj_serializers: 3.0.2
