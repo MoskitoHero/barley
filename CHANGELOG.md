@@ -6,6 +6,13 @@
 - The generators are now namespaced as documented in the README: use `rails generate barley:serializer` and `rails generate barley:serializable`. The `serializer` and `serializable` commands no longer exist.
 - Removed the `--name` option from `rails generate barley:serializable`. The model failed to load with a custom serializer name, because `include Barley::Serializable` looks for `<Model>Serializer`. The `barley:serializer` generator keeps its `--name` option.
 
+### ⚠️ Deprecations
+- The `cache:` option of `serializer` in a model is deprecated and will be removed in 1.0. It only ever applied to the model's `serializer` method, never to `as_json` or to associations. Pass `cache:` to `as_json`, or to the serializer, instead:
+  ```ruby
+  user.as_json(cache: true)
+  UserSerializer.new(user, cache: true).serializable_hash
+  ```
+
 ### 🐛 Bug fixes
 - Fixed `many` raising a `NameError` when no serializer is given (seen as a "Could not find serializer" `Barley::Error` through `as_json`). It now uses the default serializer of each element, like `one` does, and no longer runs an extra query to find the first element
 - Fixed the `root: true` option raising a `NameError`

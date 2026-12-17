@@ -5,6 +5,7 @@ module Barley
 
   def self.config: -> Configuration
   def self.config=: (Configuration config) -> Configuration
+  def self.deprecator: -> ActiveSupport::Deprecation
   def self.configure: () { (Configuration config) -> void } -> void
 
   class Error < StandardError

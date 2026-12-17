@@ -5,8 +5,10 @@ require "dry-types"
 
 module Barley
   mattr_accessor :config
+  mattr_accessor :deprecator
 
   self.config = Configuration.new
+  self.deprecator = ActiveSupport::Deprecation.new("1.0", "Barley")
 
   def self.configure
     yield(config)

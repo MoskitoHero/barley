@@ -164,6 +164,17 @@ module Barley
       assert_mock serializer_mock
     end
 
+    test "the cache option of serializer is deprecated" do
+      assert_deprecated(/cache option of `serializer`/, Barley.deprecator) do
+        @model.serializer(DummyModelSerializer, cache: true)
+      end
+      assert_not_deprecated(Barley.deprecator) do
+        @model.serializer(DummyModelSerializer)
+      end
+    ensure
+      @model.serializer(DummyModelSerializer)
+    end
+
     test "as_json does not hide a NameError raised while serializing" do
       serializer = Class.new(Barley::Serializer) do
         attribute(:name) { undefined_name }

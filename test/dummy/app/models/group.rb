@@ -1,7 +1,7 @@
 class Group < ApplicationRecord
   include Barley::Serializable
 
-  serializer GroupSerializer, cache: true
+  serializer GroupSerializer
 
   has_many :memberships
   has_many :users, through: :memberships

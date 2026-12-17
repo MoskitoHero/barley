@@ -112,18 +112,7 @@ user.as_json(cache: true)                                  # or cache: {expires_
 UserSerializer.new(user, cache: true).serializable_hash
 ```
 
-`serializer UserSerializer, cache: true` in a model sets the default for `user.serializer` only. `as_json` ignores it, so pass `cache:` to `as_json` as above.
-
-```ruby
-class User < ApplicationRecord
-  include Barley::Serializable
-
-  serializer UserSerializer, cache: true
-end
-
-user.serializer.serializable_hash # cached
-user.as_json                      # not cached
-```
+The `cache:` option of `serializer UserSerializer, cache: true` in a model is deprecated: it only applies to `user.serializer`, never to `as_json`. Pass `cache:` to `as_json` or to the serializer instead.
 
 The cache key is built from the serializer, the class, the id and `updated_at`. A change of `updated_at` (one second granularity) selects a new key, and the old entry stays in the store until the store evicts it or its `expires_in` passes; with no `expires_in`, the store's own default expiry applies. An association nested in a cached object stays stale until the object's `updated_at` changes or its entry expires. Nothing is cached when a `context` is set, since the key ignores it, nor for an object without an `id` (an unsaved record). The default store is `ActiveSupport::Cache::MemoryStore`. Change it in an initializer:
 
