@@ -20,7 +20,7 @@
 - Cache entries are now kept apart per serializer, so two serializers for the same record can't return each other's fields
 
 ### 🧹 Refactoring
-- Serializers now generate their hash code once, when they are defined, instead of looping over their keys. A serializer with no attributes of its own now inherits its parent's instead of raising
+- Serializers now generate their hash code once, when they are defined. Collections are about 40% faster (939 to 1331 i/s) and single resources about 9% (Ruby 3.4, YJIT), at the cost of about 20% more memory on collections, since `many` builds a serializer per element. A serializer with no attributes of its own now inherits its parent's instead of raising
 - Simplified the configuration code
 - Deduplicated the inline serializer definition in `one` and `many`
 - Deduplicated the generators' code and templates
